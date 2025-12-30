@@ -1,0 +1,99 @@
+<html lang="es">
+<head>
+  <meta charset="utf-8"></meta>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"></meta>
+  <link href="https://cdn.plyr.io/3.7.2/plyr.css" rel="stylesheet"></link>
+  <script src="https://cdn.plyr.io/3.7.2/plyr.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/shaka-player@latest/dist/shaka-player.compiled.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    video {
+      width: 100%;
+      height: auto;
+      outline: none;
+      aspect-ratio: 16 / 9;
+      object-fit: fill; /* Fuerza visualmente el 16:9 */
+    }
+    #qualitySelector {
+      display: none; /* Ya no se usa */
+    }
+    #errorMessage {
+      color: red;
+      font-size: 14px;
+      margin-top: 12px;
+      display: none;
+    }
+    @media (max-width: 600px) {
+      #qualitySelector {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <video autoplay controls id="player" playsinline></video>
+  <select id="qualitySelector"></select>
+  <div id="errorMessage"></div>
+
+  <script>
+    const video = document.getElementById("player");
+    const selector = document.getElementById("qualitySelector");
+    const errorMessage = document.getElementById("errorMessage");
+
+    const mpdUrl = "https://live-atv-cdn.izzigo.tv/4/out/u/dash/AZTECA-7-HD/default.mpd";
+
+    const clearKeys = {
+      "c15a10921bed75a3ec5385e0ecdb6499": "4e44df62547a1544a4623418918658d0"
+    };
+
+    shaka.polyfill.installAll();
+
+    if (shaka.Player.isBrowserSupported()) {
+      const shakaPlayer = new shaka.Player(video);
+
+      shakaPlayer.addEventListener("error", event => {
+        console.error("Shaka error:", event.detail);
+        errorMessage.textContent = "Error al cargar el video.";
+        errorMessage.style.display = "block";
+      });
+
+      shakaPlayer.configure({
+        drm: { clearKeys: clearKeys },
+        abr: { enabled: false },
+        preferredAudioLanguage: "es",
+        preferredTextLanguage: "es"
+      });
+
+      shakaPlayer.load(mpdUrl).then(() => {
+        new Plyr(video);
+
+        const tracks = shakaPlayer.getVariantTracks();
+        if (tracks.length > 0) {
+          const bestTrack = tracks.reduce((a, b) => a.bandwidth > b.bandwidth ? a : b);
+          shakaPlayer.selectVariantTrack(bestTrack, true);
+        }
+      }).catch(error => {
+        console.error("Error al cargar el MPD:", error);
+        errorMessage.textContent = "No se pudo cargar el contenido.";
+        errorMessage.style.display = "block";
+      });
+
+    } else {
+      console.error("Shaka Player no soportado.");
+      errorMessage.textContent = "Este navegador no soporta Shaka Player.";
+      errorMessage.style.display = "block";
+    }
+  </script>
+
+</body>
+</html>
